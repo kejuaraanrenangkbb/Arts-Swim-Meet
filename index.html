@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARTSWIM MEET</title>
+<style>
+:root{--bg:#f1f6f9;--c:#fff;--t:#10253a;--m:#5b6f82;--p:#0a7ea4;--b:#d3dfe7;--ok:#15803d;--er:#b42318}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1824;--c:#13283a;--t:#e6eff6;--m:#93a8ba;--p:#38b6dc;--b:#264055;--ok:#4ade80;--er:#f87171}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,Arial,sans-serif;background:var(--bg);color:var(--t)}
+header{background:linear-gradient(135deg,#06364d,#0a7ea4);color:#fff;padding:18px 16px 14px}
+header h1{margin:0;font-size:24px;letter-spacing:.12em}
+.wrap{max-width:860px;margin:0 auto}
+.card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px;margin:12px 0}
+label.f{display:block;font-weight:600;margin:10px 0 4px}
+input[type=text],input[type=date],select{width:100%;padding:10px;border:1px solid var(--b);border-radius:8px;background:var(--bg);color:var(--t);font:inherit}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:10px 16px;background:#0a7ea4;color:#fff;font-weight:600}
+button.g{background:transparent;color:var(--p);border:1px solid var(--p)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px 0}
+nav button{background:var(--c);color:var(--t);border:1px solid var(--b);white-space:nowrap}
+nav button.on{background:#0a7ea4;color:#fff}
+.m{color:var(--m)}.ok{color:var(--ok)}.er{color:var(--er)}small{color:var(--m)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.row2{grid-template-columns:1fr}}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--p);color:#fff;font-weight:700;font-size:13px}
+.tg{display:flex;gap:8px;align-items:center;font-weight:700;margin:12px 0 6px}
+.ev{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--b)}
+.ev label{display:flex;gap:8px}.sd{display:flex;gap:6px;align-items:center}
+.sd input{width:110px;padding:7px;border:1px solid var(--b);border-radius:6px;background:var(--bg);color:var(--t)}
+.sd output{min-width:72px;font-weight:700}
+.sug{border:1px dashed var(--p);border-radius:8px;padding:8px;margin-top:6px}
+details{border-top:1px solid var(--b);padding:8px 0}summary{cursor:pointer}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:10px 16px;border-radius:8px;color:#fff;background:#0a7ea4;display:none;z-index:9;max-width:90%}
+#toast.e{background:#b42318}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:8}
+#ov div{background:var(--c);padding:20px;border-radius:12px;max-width:360px;text-align:center}
+.kode{font:700 28px monospace;letter-spacing:.08em;color:var(--p);margin:8px 0}
+</style></head><body>
+<header><div class="wrap"><h1>ARTSWIM MEET</h1>
+<label class="f" style="color:#d6f1fa">Pilih kejuaraan</label>
+<select id="kj"><option value="">— Pilih kejuaraan —</option></select>
+<div id="info" style="margin-top:8px;font-size:14px"></div></div></header>
+<div class="wrap"><nav id="nav" hidden></nav><main id="main" style="padding:0 16px 60px"></main></div>
+<div id="toast"></div><div id="ov"><div id="ovb"></div></div>
+<script>
+const API_URL="PASTE_URL_WEB_APP_APPS_SCRIPT_DI_SINI";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S={k:'',events:[],refs:[],teams:[],view:'team',list:null,tab:'ath',edit:null};
+const MENU=[['team','SIGN UP TEAM'],['ath','SIGN UP ATHLETE'],['edit','EDIT DATA'],['ent','ENTRIES']];
+const kuOf=y=>y>=2020?'KP D':y==2019?'KP C':y==2018?'KP B':y==2017?'KP A':y>=2015?'KU 4':y>=2013?'KU 3':y>=2011?'KU 2':'KU 1';
+function elig(e,ku,g){if(e.Gender!==(g==='Putra'?'BOY':'GIRL'))return false;const c=e.Kode_KU,kp=ku.startsWith('KP');
+ if(e.Kategori==='Champion')return c==='KU5'?kp:c==='KU1-4'?!kp:false;
+ return c==='KP'?kp:c==='KU3-4'?(ku==='KU 3'||ku==='KU 4'):c==='KU4'?ku==='KU 4':false}
+function conv(raw){const d=String(raw||'').replace(/\D/g,'');if(!d)return 'NT';if(d.length<3||d.length>6)return null;
+ const cs=d.slice(-2),ss=+d.slice(-4,-2),mm=+d.slice(0,-4);if(ss>59||(!mm&&!ss&&+cs===0))return null;
+ return mm?mm+':'+('0'+ss).slice(-2)+'.'+cs:ss+'.'+cs}
+async function api(action,p={}){
+ if(API_URL.startsWith('PASTE'))throw new Error('Backend belum disambungkan (isi API_URL di index.html)');
+ const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({action,k:S.k,...p})});
+ const j=await r.json();if(!j.ok)throw new Error(j.error);return j}
+let tt;function toast(m,e){const t=$('#toast');t.textContent=m;t.className=e?'e':'';t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',4200)}
+async function run(f){try{document.body.style.cursor='wait';return await f()}catch(x){toast(x.message||'Gagal terhubung',1)}finally{document.body.style.cursor=''}}
+const fmtD=d=>d?d.split('-').reverse().join('/'):'';
+
+/* ---------- shell ---------- */
+async function boot(){await run(async()=>{const j=await api('init');S.events=j.events;S.refs=j.refs;
+ $('#kj').innerHTML+=j.events.map(e=>`<option value="${esc(e.Kode)}">${esc(e.Kode)}</option>`).join('');
+ const sv=localStorage.getItem('kj');if(sv&&j.events.some(e=>e.Kode===sv)){$('#kj').value=sv;pick(sv)}})}
+$('#kj').onchange=e=>pick(e.target.value);
+async function pick(k){S.k=k;S.edit=null;S.list=null;try{localStorage.setItem('kj',k)}catch(_){}
+ const ev=S.events.find(e=>e.Kode===k);
+ $('#info').innerHTML=ev?`<b>${esc(ev.Nama)}</b><br>📍 ${esc(ev.Tempat)}<br>🗓 ${esc(ev.Waktu).split(' | ').join('<br>🗓 ')}`:'';
+ $('#nav').hidden=!ev;if(!ev){$('#main').innerHTML='';return}
+ await run(async()=>{S.teams=(await api('teams')).teams});go(S.view)}
+function go(v){S.view=v;$('#nav').innerHTML=MENU.map(([k,l])=>`<button class="${k===v?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+ ({team:vTeam,ath:vAth,edit:vEdit,ent:vEnt})[v]()}
+
+/* ---------- sign up team ---------- */
+function vTeam(){$('#main').innerHTML=`<div class="card"><h3>Sign Up Team</h3>
+<label class="f">Jenis</label><select id="tj"><option value="">— Pilih —</option><option>Klub</option><option>Privat</option><option>Sekolah</option></select>
+<label class="f">Nama team</label><input type="text" id="tn" list="tl" autocomplete="off" placeholder="Ketik nama team">
+<datalist id="tl">${S.teams.map(t=>`<option value="${esc(t.nama)}">`).join('')}</datalist><div id="th" class="m"></div>
+<label class="f">Kab/Kota</label><input type="text" id="tk" placeholder="Ketik kab/kota">
+<p><button id="tb">Daftarkan team</button></p>
+<small>Team terdaftar: ${S.teams.length?S.teams.map(t=>esc(t.nama)).join(', '):'belum ada'}</small></div>`;
+ $('#tn').oninput=e=>{const v=e.target.value.trim().toUpperCase();$('#th').innerHTML=!v?'':S.teams.some(t=>t.nama===v)?'<span class="er">Team sudah terdaftar — tidak perlu daftar lagi.</span>':'<span class="ok">Belum terdaftar — silakan daftar baru.</span>'};
+ $('#tb').onclick=()=>run(async()=>{const r=await api('signupTeam',{jenis:$('#tj').value,nama:$('#tn').value,kota:$('#tk').value});
+  S.teams=(await api('teams')).teams;toast('Team '+r.nama+' berhasil didaftarkan');vTeam()})}
+
+/* ---------- event editor ---------- */
+function evEditor(ku,g,sel){const el=S.refs.filter(e=>elig(e,ku,g));
+ const blk=(cat,lab)=>{const l=el.filter(e=>e.Kategori===cat),on=l.some(e=>e.No_Evt in sel);
+ return `<div><label class="tg"><input type="checkbox" class="cat" data-c="${cat}" ${on?'checked':''}> ${lab} <small>(${l.length} nomor)</small></label>
+ <div class="evs" data-c="${cat}" ${on?'':'hidden'}>${l.length?l.map(e=>{const n=e.No_Evt,r=sel[n]||'';return `<div class="ev"><label><input type="checkbox" class="ck" value="${n}" ${n in sel?'checked':''}><span><b>${n}</b>_${esc(e.Event)}_${e.Gender==='BOY'?'Putra':'Putri'}_${esc(e.Group)}</span></label>
+ <div class="sd"><input class="raw" inputmode="numeric" maxlength="6" placeholder="Seed 12345" value="${esc(r)}"><output>${conv(r)??'✗'}</output></div></div>`}).join(''):'<p class="m">Tidak ada nomor untuk kelompok ini.</p>'}</div></div>`};
+ return `<p class="m">Seed time: ketik angka saja (12345 → 1:23.45, 2345 → 23.45). Kosong = NT.</p>`+blk('Champion','CHAMPION')+blk('Funswim','FUNSWIM')}
+function collect(){return $$('.ck:checked').map(c=>({no:c.value,seed:c.closest('.ev').querySelector('.raw').value}))}
+function selMap(){const m={};collect().forEach(x=>m[x.no]=x.seed);return m}
+document.addEventListener('input',e=>{if(!e.target.classList.contains('raw'))return;const i=e.target;i.value=i.value.replace(/\D/g,'');
+ const c=conv(i.value);i.nextElementSibling.textContent=c??'✗ tidak valid';if(i.value)i.closest('.ev').querySelector('.ck').checked=true;sumEdit()});
+document.addEventListener('change',e=>{const t=e.target;if(t.classList.contains('cat')){const b=document.querySelector(`.evs[data-c="${t.dataset.c}"]`);b.hidden=!t.checked;if(!t.checked)b.querySelectorAll('.ck').forEach(c=>c.checked=false)}sumEdit()});
+function sumEdit(){const s=$('#sum');if(!s)return;const ck=$$('.ck:checked').map(c=>S.refs.find(r=>r.No_Evt===c.value));
+ const c=ck.filter(r=>r.Kategori==='Champion').length,f=ck.length-c;s.innerHTML=`Nomor diikuti: <b>${ck.length}</b> (Champion ${c} · Funswim ${f})`}
+
+/* ---------- sign up athlete ---------- */
+function vAth(){$('#main').innerHTML=`<div class="card"><h3>Sign Up Athlete</h3>
+<label class="f">Nama lengkap</label><input type="text" id="an" autocomplete="off" style="text-transform:uppercase"><div id="sg"></div>
+<div class="row2"><div><label class="f">Kelamin</label><select id="ag"><option value="">— Pilih —</option><option>Putra</option><option>Putri</option></select></div>
+<div><label class="f">Tanggal lahir</label><input type="date" id="ad"></div></div>
+<label class="f">Team</label><input type="text" id="at" list="tl2" autocomplete="off" style="text-transform:uppercase" placeholder="Pilih / ketik team"><datalist id="tl2">${S.teams.map(t=>`<option value="${esc(t.nama)}">`).join('')}</datalist>
+<small>Team belum ada? Daftar dulu di menu SIGN UP TEAM.</small>
+<p>Kelompok umur: <span class="pill" id="ku">—</span></p><div id="ed"></div>
+<p id="sum" class="m"></p><button id="ab">Simpan pendaftaran</button></div>`;
+ let deb;$('#an').oninput=e=>{e.target.value=e.target.value.toUpperCase();clearTimeout(deb);deb=setTimeout(async()=>{const q=e.target.value.trim();if(q.length<3){$('#sg').innerHTML='';return}
+  try{const f=(await api('searchAthlete',{q})).found;$('#sg').innerHTML=f.length?`<div class="sug"><b>Apakah ini nama Anda?</b>${f.map(a=>`<div>${esc(a.nama)} <small>(${esc(a.team)})</small></div>`).join('')}
+  <p style="margin:6px 0 0">Sudah terdaftar? <button class="g" type="button" onclick="go('edit')">Edit data</button> <small>(pakai kode unik)</small></p></div>`:''}catch(_){}},350)};
+ const upd=()=>{const g=$('#ag').value,d=$('#ad').value;if(!g||!d){$('#ku').textContent='—';$('#ed').innerHTML='<p class="m">Isi kelamin dan tanggal lahir untuk menampilkan nomor lomba.</p>';return}
+  const ku=kuOf(+d.slice(0,4));$('#ku').textContent=ku;$('#ed').innerHTML=evEditor(ku,g,selMap());sumEdit()};
+ $('#ag').onchange=$('#ad').onchange=upd;upd();
+ $('#ab').onclick=()=>run(async()=>{const r=await api('signupAthlete',{nama:$('#an').value,gender:$('#ag').value,dob:$('#ad').value,team:$('#at').value,entries:collect()});
+  S.list=null;$('#ovb').innerHTML=`<h3>Pendaftaran berhasil</h3><p>Kode unik Anda (untuk Edit Data):</p><div class="kode">${esc(r.kode)}</div><p class="er"><b>Simpan kode ini.</b></p>
+  <button onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(r.kode)}');toast('Kode disalin')" class="g">Salin kode</button>
+  <button onclick="$('#ov').style.display='none';S.tab='ath';go('ent')">Lihat Entries</button>`;$('#ov').style.display='flex'})}
+
+/* ---------- edit data ---------- */
+function vEdit(){const m=$('#main');
+ if(!S.edit){m.innerHTML=`<div class="card"><h3>Edit Data</h3><label class="f">Kode unik</label><input type="text" id="ek" autocomplete="off" placeholder="contoh: fre190788">
+ <p><button id="eb">Cari data</button></p></div>`;
+  $('#eb').onclick=()=>run(async()=>{const j=await api('getByCode',{kode:$('#ek').value});const sel={};j.entries.forEach(x=>sel[x.no]=x.seed);S.edit={kode:$('#ek').value.trim().toLowerCase(),a:j.atlet,sel};vEdit()});return}
+ const a=S.edit.a;m.innerHTML=`<div class="card"><h3>Edit Data</h3>
+ <p><b>${esc(a.nama)}</b><br>Tgl lahir: ${fmtD(a.dob)} · Kelamin: ${esc(a.gender)} · <span class="pill">${esc(a.ku)}</span><br>Team: ${esc(a.team)}</p>
+ <p id="sum"></p>${evEditor(a.ku,a.gender,S.edit.sel)}
+ <p><button id="cf">Konfirmasi</button> <button class="g" id="cx">Batal</button></p>
+ <small>Nama, tanggal lahir, dan kelamin terkunci karena membentuk kode unik.</small></div>`;sumEdit();
+ $('#cx').onclick=()=>{S.edit=null;vEdit()};
+ $('#cf').onclick=()=>run(async()=>{await api('updateAthlete',{kode:S.edit.kode,entries:collect()});S.edit=null;S.list=null;toast('Data tersimpan');S.tab='ath';go('ent')})}
+
+/* ---------- entries ---------- */
+async function vEnt(){$('#main').innerHTML='<p class="m">Memuat…</p>';
+ if(!S.list)await run(async()=>{S.list=await api('entries')});if(!S.list)return;
+ $('#main').innerHTML=`<div class="card"><div class="row2"><button class="${S.tab==='ath'?'':'g'}" onclick="S.tab='ath';vEnt()">Entry List Athlete</button><button class="${S.tab==='team'?'':'g'}" onclick="S.tab='team';vEnt()">Entry List Team</button></div>
+ <input type="text" id="q" placeholder="Cari nama atlet / team" style="margin-top:10px"><div id="lst"></div></div>`;
+ const draw=()=>{const q=$('#q').value.trim().toUpperCase(),L=S.list,cnt=(a,c)=>a.entries.filter(e=>e.kat===c).length;let h='';
+  if(S.tab==='ath'){const A=L.athletes.filter(a=>!q||a.nama.includes(q)||a.team.includes(q));
+   h=`<p class="m">${A.length} atlet · ${A.reduce((s,a)=>s+a.entries.length,0)} entri</p>`+A.map((a,i)=>`<details><summary>${i+1}. <b>${esc(a.nama)}</b> — ${esc(a.team)} · ${esc(a.gender)} · ${esc(a.ku)} · C${cnt(a,'Champion')} F${cnt(a,'Funswim')}</summary>
+   ${a.entries.map(e=>`<div class="m">${e.no} ${esc(e.event)} <b>${esc(e.seed)}</b></div>`).join('')}</details>`).join('')}
+  else{const T=L.teams.filter(t=>!q||t.nama.includes(q));
+   h=`<p class="m">${T.length} team</p>`+T.map(t=>{const A=L.athletes.filter(a=>a.team===t.nama);return `<details><summary><b>${esc(t.nama)}</b> · ${esc(t.jenis)}${t.kota?' · '+esc(t.kota):''} · ${A.length} atlet · C${A.reduce((s,a)=>s+cnt(a,'Champion'),0)} F${A.reduce((s,a)=>s+cnt(a,'Funswim'),0)}</summary>
+   ${A.map(a=>`<div class="m">${esc(a.nama)} · ${esc(a.gender)} · ${esc(a.ku)} · ${a.entries.length} nomor</div>`).join('')||'<div class="m">Belum ada atlet.</div>'}</details>`}).join('')}
+  $('#lst').innerHTML=h};
+ $('#q').oninput=draw;draw()}
+boot();
+</script></body></html>
